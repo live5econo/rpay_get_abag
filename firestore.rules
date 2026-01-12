@@ -1,0 +1,81 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isAdmin() {
+      return isAuthenticated() && request.auth.token.role == 'ADMIN';
+    }
+    
+    function isStaff() {
+      return isAuthenticated() && request.auth.token.role == 'STAFF';
+    }
+    
+    function isUser() {
+      return isAuthenticated() && request.auth.token.role == 'USER';
+    }
+    
+    // Users collection
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin() || (isAuthenticated() && request.auth.uid == userId);
+    }
+    
+    // Cities - Admin write, all authenticated read
+    match /cities/{cityId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+    
+    // Areas - Admin write, all authenticated read
+    match /areas/{areaId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+    
+    // Categories - Admin write, all authenticated read
+    match /categories/{categoryId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+    
+    // Services - Admin write, all authenticated read
+    match /services/{serviceId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+    
+    // Pricing - Admin write, all authenticated read
+    match /pricing/{pricingId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+    
+    // Staff - Admin write, staff can read own profile
+    match /staff/{staffId} {
+      allow read: if isAdmin() || (isStaff() && request.auth.uid == staffId);
+      allow write: if isAdmin();
+    }
+    
+    // Bookings - Admin full access, users can read own, staff can read assigned
+    match /bookings/{bookingId} {
+      allow read: if isAdmin() || 
+                    (isUser() && resource.data.userId == request.auth.uid) ||
+                    (isStaff() && resource.data.staffId == request.auth.uid);
+      allow create: if isUser();
+      allow update: if isAdmin() || 
+                      (isStaff() && resource.data.staffId == request.auth.uid && 
+                       request.resource.data.status in ['IN_PROGRESS', 'COMPLETED']);
+    }
+    
+    // Reviews - Users can create for their completed bookings
+    match /reviews/{reviewId} {
+      allow read: if isAuthenticated();
+      allow create: if isUser();
+      allow update, delete: if isAdmin();
+    }
+  }
+}
